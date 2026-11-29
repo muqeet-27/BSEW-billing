@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>B.S Engineering Works | Document Generator</title>
+<script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--navy:#14283f;--blue:#1e5a83;--bg:#f3f6fa;--line:#dbe3ec;--muted:#617184}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:var(--bg);color:#1c2937}
+header{background:var(--navy);color:white;padding:22px max(20px,calc((100% - 1150px)/2));display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+header h1{margin:0;font-size:23px}header p{margin:6px 0 0;color:#c9d7e5;font-size:13px}
+.header-right{display:flex;align-items:center;gap:12px;font-size:13px;color:#c9d7e5}
+.logout-btn{background:#ffffff1a;color:white;border:1px solid #ffffff33;padding:8px 14px;border-radius:7px;cursor:pointer;font-weight:700}
+.logout-btn:hover{background:#ffffff2e}
+main{max-width:1150px;margin:24px auto;padding:0 18px}
+.login-wrap{max-width:420px;margin:60px auto;padding:0 18px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.tabs button{border:1px solid var(--line);background:white;padding:11px 18px;border-radius:8px;font-weight:700;cursor:pointer;color:var(--navy)}
+.tabs button.active{background:var(--blue);color:white;border-color:var(--blue)}
+.panel{background:white;border:1px solid var(--line);border-radius:12px;padding:22px;margin-bottom:16px;box-shadow:0 2px 8px #15283f0a}
+.search-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.search-bar input{flex:1;min-width:220px}
+.mode-badge{display:inline-block;padding:5px 10px;border-radius:6px;font-size:12px;font-weight:700;margin-left:10px;vertical-align:middle}
+.mode-new{background:#e6f4ea;color:#137333}
+.mode-loaded{background:#fef7e0;color:#b06000}
+h2{font-size:17px;margin:0 0 16px;color:var(--navy)}h3{font-size:14px;margin:20px 0 10px;color:var(--blue)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.field label{display:block;font-size:12px;font-weight:700;color:#536477;margin-bottom:6px}
+input,textarea,select{width:100%;padding:10px;border:1px solid #cbd5df;border-radius:7px;font:14px Arial;background:white;color:#1c2937}
+textarea{min-height:70px;resize:vertical}.wide{grid-column:1/-1}
+table{width:100%;border-collapse:collapse;margin-top:10px}th,td{border:1px solid var(--line);padding:8px;text-align:left;font-size:13px}th{background:#f0f4f8;color:#34495e}td input{min-width:65px;padding:7px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.primary,.secondary,.danger{border:0;border-radius:8px;padding:11px 16px;font-weight:700;cursor:pointer}.primary{background:var(--blue);color:white}.secondary{background:#e9eff5;color:var(--navy)}.danger{background:#fff0f0;color:#a12c2c;padding:7px 10px}
+.totals{margin:14px 0 0 auto;max-width:330px}.totals div{display:flex;justify-content:space-between;padding:6px 0;font-size:14px}.totals .grand{font-weight:800;border-top:1px solid var(--line);padding-top:11px;font-size:17px}
+.note{font-size:12px;color:var(--muted);line-height:1.5}.hidden{display:none!important}.status{margin-top:12px;color:#18734b;font-size:13px;font-weight:600}.error{color:#b3261e}
+@media(max-width:650px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}.panel{padding:15px}header{padding:18px}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>B.S Engineering Works</h1>
+    <p>Quotation • Tax Invoice / Bill • Purchase Order document generator</p>
+  </div>
+  <div id="userBar" class="header-right hidden">
+    <span id="userEmailDisplay"></span>
+    <button class="logout-btn" id="logoutBtn">Logout</button>
+  </div>
+</header>
+
+<!-- LOGIN VIEW -->
+<div id="loginView" class="login-wrap">
+  <section class="panel">
+    <h2>Authorized Login</h2>
+    <p class="note" style="margin-bottom:16px">Sign in with your B.S Engineering Works account to create or retrieve billing documents.</p>
+    <form id="loginForm">
+      <div class="field" style="margin-bottom:12px">
+        <label>Email</label>
+        <input id="loginEmail" type="email" required placeholder="admin@bsengineering.com">
+      </div>
+      <div class="field" style="margin-bottom:16px">
+        <label>Password</label>
+        <input id="loginPassword" type="password" required placeholder="••••••••">
+      </div>
+      <button type="submit" class="primary" style="width:100%" id="loginBtn">Sign In</button>
+      <div id="loginStatus" class="status error"></div>
+    </form>
+  </section>
+</div>
+
+<!-- MAIN APP VIEW -->
+<main id="appView" class="hidden">
+  <!-- SEARCH PANEL -->
+  <section class="panel">
+    <h2>Retrieve Saved Document</h2>
+    <div class="search-bar">
+      <input id="searchDocNo" placeholder="Enter Document / Invoice No. (e.g. BSE/QTN/2026-27/001)">
+      <button class="primary" id="searchBtn">Search</button>
+      <button class="secondary" id="newDocBtn">New Document</button>
+    </div>
+    <div id="searchStatus" class="status"></div>
+  </section>
+
+  <div class="tabs">
+    <button class="active" data-type="Quotation">Quotation</button>
+    <button data-type="Bill">Bill / Invoice</button>
+    <button data-type="Purchase Order">Purchase Order</button>
+  </div>
+
+  <section class="panel">
+    <h2>
+      <span id="docHeading">Quotation details</span>
+      <span id="modeBadge" class="mode-badge mode-new">New Document (Will Save on Download)</span>
+    </h2>
+    <div class="grid">
+      <div class="field"><label id="numberLabel">Quotation No. *</label><input id="docNo" placeholder="BSE/QTN/2026-27/001"></div>
+      <div class="field"><label>Date</label><input id="docDate" type="date"></div>
+      <div class="field"><label>Valid Until / Due Date</label><input id="dueDate" type="date"></div>
+      <div class="field"><label>Reference / Enquiry No.</label><input id="reference" placeholder="Optional"></div>
+    </div>
+    <h3 id="partyHeading">Customer details</h3>
+    <div class="grid">
+      <div class="field"><label id="partyNameLabel">Customer / Company Name *</label><input id="partyName" placeholder="Company name"></div>
+      <div class="field"><label>Contact Person</label><input id="contact" placeholder="Name"></div>
+      <div class="field"><label>Email</label><input id="email" type="email" placeholder="name@company.com"></div>
+      <div class="field"><label>Phone</label><input id="phone" placeholder="+91"></div>
+      <div class="field wide"><label>Billing / Delivery Address</label><textarea id="address" placeholder="Full address"></textarea></div>
+      <div class="field"><label>GSTIN (if applicable)</label><input id="gstin" placeholder="GST identification number"></div>
+      <div class="field"><label>Place of Supply / State</label><input id="state" value="Karnataka"></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Items / Services</h2>
+    <p class="note">Add each material, fabrication job or service as a separate line. Amounts are calculated automatically.</p>
+    <div style="overflow-x:auto">
+      <table id="itemsTable">
+        <thead>
+          <tr><th style="width:30%">Description / Specification</th><th>HSN/SAC</th><th>Qty</th><th>Unit</th><th>Rate (₹)</th><th>Amount (₹)</th><th></th></tr>
+        </thead>
+        <tbody id="itemsBody"></tbody>
+      </table>
+    </div>
+    <div class="actions"><button class="secondary" id="addItem">+ Add item</button></div>
+    <div class="grid" style="margin-top:18px">
+      <div class="field"><label>Discount (₹)</label><input id="discount" type="number" min="0" value="0"></div>
+      <div class="field"><label>GST treatment</label><select id="gstMode"><option value="none">No GST / Not applicable</option><option value="intra">Intra-state (CGST + SGST)</option><option value="inter">Inter-state (IGST)</option></select></div>
+      <div class="field"><label>GST rate (%)</label><select id="gstRate"><option>0</option><option>5</option><option>12</option><option selected>18</option><option>28</option></select></div>
+    </div>
+    <div class="totals">
+      <div><span>Subtotal</span><strong id="subtotal">₹0.00</strong></div>
+      <div><span>Discount</span><strong id="discountView">₹0.00</strong></div>
+      <div><span>Taxable value</span><strong id="taxable">₹0.00</strong></div>
+      <div id="cgstRow" class="hidden"><span>CGST</span><strong id="cgst">₹0.00</strong></div>
+      <div id="sgstRow" class="hidden"><span>SGST</span><strong id="sgst">₹0.00</strong></div>
+      <div id="igstRow" class="hidden"><span>IGST</span><strong id="igst">₹0.00</strong></div>
+      <div class="grand"><span>Total</span><strong id="grand">₹0.00</strong></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Terms, notes & payment details</h2>
+    <div class="grid">
+      <div class="field wide"><label>Terms & Conditions</label><textarea id="terms">1. Prices are as mentioned above.
+2. Delivery schedule will be confirmed after order acceptance.
+3. Any changes in specifications may affect the price and delivery period.</textarea></div>
+      <div class="field"><label>Payment Terms</label><input id="payment" placeholder="e.g. 30 days from invoice"></div>
+      <div class="field"><label>Delivery / Dispatch</label><input id="delivery" placeholder="e.g. Ex-works / VRL Logistics"></div>
+      <div class="field wide"><label>Additional Notes</label><textarea id="notes" placeholder="Optional remarks"></textarea></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Business details shown on document</h2>
+    <div class="grid">
+      <div class="field"><label>Business Name</label><input id="business" value="B.S Engineering Works"></div>
+      <div class="field"><label>Email</label><input id="businessEmail" value="bsengineering.65@gmail.com"></div>
+      <div class="field"><label>Address</label><input id="businessAddress" value="Harihar, Karnataka 577601, India"></div>
+      <div class="field"><label>Phone</label><input id="businessPhone" placeholder="Enter business phone"></div>
+      <div class="field"><label>GSTIN</label><input id="businessGST" placeholder="Enter business GSTIN"></div>
+      <div class="field"><label>Website</label><input id="website" value="https://bsengineeringworks.netlify.app/"></div>
+      <div class="field"><label>Bank Name</label><input id="bankName" placeholder="Bank name and branch"></div>
+      <div class="field"><label>Account Name</label><input id="accountName" placeholder="Account holder name"></div>
+      <div class="field"><label>Account Number</label><input id="accountNumber" placeholder="Bank account number"></div>
+      <div class="field"><label>IFSC Code</label><input id="ifsc" placeholder="IFSC code"></div>
+    </div>
+    <div class="actions">
+      <button class="primary" id="download">Download DOCX</button>
+      <button class="secondary" id="reset">Clear form</button>
+    </div>
+    <div id="status" class="status"></div>
+    <p class="note">New documents save their structured data to Supabase upon download. Retrieved documents download without creating duplicate database records.</p>
+  </section>
+</main>
+
+<script>
+// ==========================================
+// 1. SUPABASE CONFIGURATION (REPLACE THESE)
+// ==========================================
+const SUPABASE_URL = "YOUR_SUPABASE_URL";
+const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const $ = id => document.getElementById(id);
+let type = "Quotation";
+let isLoadedDoc = false; // Tracks whether current form came from DB search
+const today = new Date().toISOString().slice(0, 10);
+$("docDate").value = today;
+
+// ==========================================
+// 2. AUTHENTICATION FLOW
+// ==========================================
+async function checkAuth() {
+  const { data: { session } } = await sb.auth.getSession();
+  toggleAuthUI(session);
+}
+
+function toggleAuthUI(session) {
+  if (session && session.user) {
+    $("loginView").classList.add("hidden");
+    $("appView").classList.remove("hidden");
+    $("userBar").classList.remove("hidden");
+    $("userEmailDisplay").textContent = session.user.email;
+  } else {
+    $("loginView").classList.remove("hidden");
+    $("appView").classList.add("hidden");
+    $("userBar").classList.add("hidden");
+  }
+}
+
+sb.auth.onAuthStateChange((_event, session) => {
+  toggleAuthUI(session);
+});
+
+$("loginForm").onsubmit = async (e) => {
+  e.preventDefault();
+  $("loginStatus").textContent = "";
+  $("loginBtn").disabled = true;
+  $("loginBtn").textContent = "Signing in...";
+  const { error } = await sb.auth.signInWithPassword({
+    email: $("loginEmail").value.trim(),
+    password: $("loginPassword").value
+  });
+  $("loginBtn").disabled = false;
+  $("loginBtn").textContent = "Sign In";
+  if (error) {
+    $("loginStatus").textContent = error.message;
+  }
+};
+
+$("logoutBtn").onclick = async () => {
+  await sb.auth.signOut();
+};
+
+checkAuth();
+
+// ==========================================
+// 3. MODE & FORM STATE HELPERS
+// ==========================================
+function setDocumentMode(loaded) {
+  isLoadedDoc = loaded;
+  const badge = $("modeBadge");
+  if (loaded) {
+    badge.textContent = "Loaded from DB (Download Only)";
+    badge.className = "mode-badge mode-loaded";
+    $("docNo").readOnly = true;
+    $("docNo").style.background = "#f0f4f8";
+  } else {
+    badge.textContent = "New Document (Will Save on Download)";
+    badge.className = "mode-badge mode-new";
+    $("docNo").readOnly = false;
+    $("docNo").style.background = "white";
+  }
+}
+
+function switchTab(targetType) {
+  document.querySelectorAll(".tabs button").forEach(x => {
+    x.classList.toggle("active", x.dataset.type === targetType);
+  });
+  type = targetType;
+  $("docHeading").textContent = type + " details";
+  $("numberLabel").textContent = (type === "Bill" ? "Invoice" : type) + " No. *";
+  $("partyHeading").textContent = type === "Purchase Order" ? "Supplier details" : "Customer details";
+  $("partyNameLabel").textContent = (type === "Purchase Order" ? "Supplier / Company Name" : "Customer / Company Name") + " *";
+}
+
+const FORM_FIELD_IDS = [
+  "docNo", "docDate", "dueDate", "reference",
+  "partyName", "contact", "email", "phone", "address", "gstin", "state",
+  "discount", "gstMode", "gstRate",
+  "terms", "payment", "delivery", "notes",
+  "business", "businessEmail", "businessAddress", "businessPhone", "businessGST",
+  "website", "bankName", "accountName", "accountNumber", "ifsc"
+];
+
+function serializeForm() {
+  const fields = {};
+  FORM_FIELD_IDS.forEach(id => fields[id] = $(id).value);
+  return {
+    type,
+    fields,
+    items: values().rows
+  };
+}
+
+function populateForm(payload) {
+  switchTab(payload.type || "Quotation");
+  if (payload.fields) {
+    FORM_FIELD_IDS.forEach(id => {
+      if (payload.fields[id] !== undefined) $(id).value = payload.fields[id];
+    });
+  }
+  $("itemsBody").innerHTML = "";
+  if (Array.isArray(payload.items) && payload.items.length > 0) {
+    payload.items.forEach(item => addItem(item.desc, item.hsn, item.qty, item.unit, item.rate));
+  } else {
+    addItem();
+  }
+  calculate();
+}
+
+function resetFormToNew(skipConfirm = false) {
+  if (!skipConfirm && !confirm("Clear all entered details and start a new document?")) return;
+  document.querySelectorAll("#appView input, #appView textarea").forEach(x => {
+    if (x.id === "searchDocNo") return;
+    if (x.id === "docDate") x.value = today;
+    else if (x.id === "business") x.value = "B.S Engineering Works";
+    else if (x.id === "businessEmail") x.value = "bsengineering.65@gmail.com";
+    else if (x.id === "businessAddress") x.value = "Harihar, Karnataka 577601, India";
+    else if (x.id === "website") x.value = "https://bsengineeringworks.netlify.app/";
+    else if (x.id === "state") x.value = "Karnataka";
+    else if (x.id === "terms") x.value = "1. Prices are as mentioned above.\n2. Delivery schedule will be confirmed after order acceptance.\n3. Any changes in specifications may affect the price and delivery period.";
+    else x.value = "";
+  });
+  $("itemsBody").innerHTML = "";
+  addItem();
+  $("discount").value = 0;
+  $("gstMode").value = "none";
+  $("gstRate").value = "18";
+  $("status").textContent = "";
+  $("searchStatus").textContent = "";
+  setDocumentMode(false);
+  calculate();
+}
+
+// ==========================================
+// 4. SEARCH FROM SUPABASE
+// ==========================================
+async function searchDocument() {
+  const queryNo = $("searchDocNo").value.trim();
+  const sStatus = $("searchStatus");
+  sStatus.className = "status";
+  if (!queryNo) {
+    sStatus.classList.add("error");
+    sStatus.textContent = "Enter a Document / Invoice No. to search.";
+    return;
+  }
+
+  sStatus.textContent = "Searching database...";
+  const { data, error } = await sb
+    .from("documents")
+    .select("*")
+    .ilike("doc_no", queryNo)
+    .maybeSingle();
+
+  if (error) {
+    sStatus.classList.add("error");
+    sStatus.textContent = "Search error: " + error.message;
+    return;
+  }
+
+  if (!data) {
+    sStatus.classList.add("error");
+    sStatus.textContent = `No saved document found for "${queryNo}".`;
+    return;
+  }
+
+  populateForm(data.payload);
+  setDocumentMode(true);
+  $("status").textContent = "";
+  sStatus.textContent = `Loaded ${data.doc_type} (${data.doc_no}). Click "Download DOCX" below to regenerate the file.`;
+}
+
+$("searchBtn").onclick = searchDocument;
+$("searchDocNo").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") searchDocument();
+});
+$("newDocBtn").onclick = () => {
+  $("searchDocNo").value = "";
+  resetFormToNew(false);
+};
+
+// ==========================================
+// 5. LINE ITEMS & CALCULATIONS
+// ==========================================
+function addItem(desc = "", hsn = "", qty = 1, unit = "Nos", rate = 0) {
+  const tr = document.createElement("tr");
+  tr.innerHTML = `<td><input class="desc" placeholder="Item / work description"></td><td><input class="hsn" placeholder="HSN"></td><td><input class="qty" type="number" min="0" step="any"></td><td><input class="unit" placeholder="Nos"></td><td><input class="rate" type="number" min="0" step="any"></td><td class="amount">₹0.00</td><td><button class="danger remove">×</button></td>`;
+  $("itemsBody").appendChild(tr);
+  tr.querySelector(".desc").value = desc;
+  tr.querySelector(".hsn").value = hsn;
+  tr.querySelector(".qty").value = qty;
+  tr.querySelector(".unit").value = unit;
+  tr.querySelector(".rate").value = rate;
+  tr.querySelectorAll("input").forEach(x => x.addEventListener("input", calculate));
+  tr.querySelector(".remove").onclick = () => { tr.remove(); calculate(); };
+  calculate();
+}
+
+function money(n) {
+  return "₹" + Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function values() {
+  let rows = [...$("itemsBody").rows].map(r => ({
+    desc: r.querySelector(".desc").value,
+    hsn: r.querySelector(".hsn").value,
+    qty: Number(r.querySelector(".qty").value) || 0,
+    unit: r.querySelector(".unit").value,
+    rate: Number(r.querySelector(".rate").value) || 0,
+    amount: (Number(r.querySelector(".qty").value) || 0) * (Number(r.querySelector(".rate").value) || 0)
+  }));
+  let subtotal = rows.reduce((s, x) => s + x.amount, 0),
+      discount = Math.min(Math.max(0, Number($("discount").value) || 0), subtotal),
+      taxable = subtotal - discount,
+      rate = Number($("gstRate").value) || 0,
+      mode = $("gstMode").value,
+      tax = mode === "none" ? 0 : taxable * rate / 100;
+  return { rows, subtotal, discount, taxable, rate, mode, tax, grand: taxable + tax };
+}
+
+function calculate() {
+  let v = values();
+  v.rows.forEach((x, i) => $("itemsBody").rows[i].querySelector(".amount").textContent = money(x.amount));
+  $("subtotal").textContent = money(v.subtotal);
+  $("discountView").textContent = money(v.discount);
+  $("taxable").textContent = money(v.taxable);
+  $("grand").textContent = money(v.grand);
+  ["cgstRow", "sgstRow", "igstRow"].forEach(id => $(id).classList.add("hidden"));
+  if (v.mode === "intra") {
+    $("cgstRow").classList.remove("hidden");
+    $("sgstRow").classList.remove("hidden");
+    $("cgst").textContent = money(v.tax / 2);
+    $("sgst").textContent = money(v.tax / 2);
+  }
+  if (v.mode === "inter") {
+    $("igstRow").classList.remove("hidden");
+    $("igst").textContent = money(v.tax);
+  }
+}
+
+$("addItem").onclick = () => addItem();
+$("discount").oninput = calculate;
+$("gstMode").onchange = calculate;
+$("gstRate").onchange = calculate;
+addItem();
+
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+  switchTab(b.dataset.type);
+  $("status").textContent = "";
+});
+
+function get(id) { return $(id).value.trim(); }
+function fmtDate(s) {
+  if (!s) return "—";
+  const d = new Date(s + "T00:00:00");
+  return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+function amountWords(num) {
+  const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
+  const tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+  function under1000(n) {
+    let s = "";
+    if (n >= 100) { s += ones[Math.floor(n / 100)] + " Hundred "; n %= 100; }
+    if (n >= 20) { s += tens[Math.floor(n / 10)] + " "; n %= 10; }
+    if (n > 0) s += ones[n] + " ";
+    return s.trim();
+  }
+  num = Math.round(num);
+  if (num === 0) return "Zero Rupees Only";
+  let parts = [];
+  const units = [[10000000, "Crore"], [100000, "Lakh"], [1000, "Thousand"], [1, ""]];
+  for (const [v, label] of units) {
+    if (num >= v) {
+      const q = Math.floor(num / v);
+      parts.push(under1000(q) + (label ? " " + label : ""));
+      num %= v;
+    }
+  }
+  return parts.join(" ") + " Rupees Only";
+}
+
+// ==========================================
+// 6. DOCX GENERATION & CONDITIONAL DB SAVE
+// ==========================================
+function textRun(text, opts = {}) {
+  return new docx.TextRun({ text: String(text ?? ""), font: "Arial", size: opts.size || 19, bold: !!opts.bold, color: opts.color || "243447" });
+}
+function p(text = "", opts = {}) {
+  return new docx.Paragraph({ children: [textRun(text, opts)], alignment: opts.align, spacing: { before: opts.before || 0, after: opts.after ?? 90 }, keepNext: !!opts.keepNext });
+}
+function tc(text, opts = {}) {
+  const para = new docx.Paragraph({ children: [textRun(text, { size: opts.size || 17, bold: opts.bold, color: opts.color || "243447" })], alignment: opts.align, spacing: { before: 50, after: 50 } });
+  return new docx.TableCell({
+    children: [para],
+    verticalAlign: docx.VerticalAlign.CENTER,
+    ...(opts.fill ? { shading: { fill: opts.fill, type: docx.ShadingType.CLEAR } } : {}),
+    margins: { top: 90, bottom: 90, left: 100, right: 100 },
+    ...(opts.span ? { columnSpan: opts.span } : {})
+  });
+}
+function borderSet(color = "CBD5E1", size = 5) {
+  return {
+    top: { style: docx.BorderStyle.SINGLE, size, color },
+    bottom: { style: docx.BorderStyle.SINGLE, size, color },
+    left: { style: docx.BorderStyle.SINGLE, size, color },
+    right: { style: docx.BorderStyle.SINGLE, size, color },
+    insideHorizontal: { style: docx.BorderStyle.SINGLE, size, color },
+    insideVertical: { style: docx.BorderStyle.SINGLE, size, color }
+  };
+}
+function infoTable(leftTitle, leftLines, rightTitle, rightLines) {
+  const left = [p(leftTitle, { bold: true, color: "1E5A83", size: 18, after: 80 }), ...leftLines.map(x => p(x, { size: 18, after: 55 }))];
+  const right = [p(rightTitle, { bold: true, color: "1E5A83", size: 18, after: 80 }), ...rightLines.map(x => p(x, { size: 18, after: 55 }))];
+  return new docx.Table({
+    rows: [new docx.TableRow({
+      children: [
+        new docx.TableCell({ children: left, margins: { top: 130, bottom: 130, left: 150, right: 150 }, width: { size: 50, type: docx.WidthType.PERCENTAGE } }),
+        new docx.TableCell({ children: right, margins: { top: 130, bottom: 130, left: 150, right: 150 }, width: { size: 50, type: docx.WidthType.PERCENTAGE } })
+      ]
+    })],
+    width: { size: 100, type: docx.WidthType.PERCENTAGE },
+    borders: borderSet("CBD5E1", 5)
+  });
+}
+
+$("download").onclick = async () => {
+  const statusEl = $("status");
+  statusEl.className = "status";
+
+  if (!window.docx) {
+    statusEl.classList.add("error");
+    statusEl.textContent = "Document library could not load. Check your internet connection and refresh.";
+    return;
+  }
+  if (!isLoadedDoc && !get("docNo")) {
+    statusEl.classList.add("error");
+    statusEl.textContent = "Please enter a Document / Invoice No. so this record can be saved and retrieved later.";
+    return;
+  }
+  if (!get("partyName")) {
+    statusEl.classList.add("error");
+    statusEl.textContent = "Please enter the customer or supplier name.";
+    return;
+  }
+  if (!values().rows.some(x => x.desc && x.qty > 0)) {
+    statusEl.classList.add("error");
+    statusEl.textContent = "Add at least one item with a description and quantity.";
+    return;
+  }
+
+  const v = values();
+
+  // Save to Supabase ONLY if this is a new document
+  if (!isLoadedDoc) {
+    statusEl.textContent = "Saving document data to database...";
+    const { error: dbError } = await sb.from("documents").insert({
+      doc_no: get("docNo"),
+      doc_type: type,
+      doc_date: get("docDate") || null,
+      party_name: get("partyName"),
+      grand_total: v.grand,
+      payload: serializeForm()
+    });
+
+    if (dbError) {
+      statusEl.classList.add("error");
+      if (dbError.code === "23505") {
+        statusEl.textContent = `Document No. "${get("docNo")}" already exists in the database. Use a unique number or search for it above.`;
+      } else {
+        statusEl.textContent = "Database save failed: " + dbError.message;
+      }
+      return;
+    }
+    // Lock into loaded mode so repeated clicks on Download don't attempt duplicate inserts
+    setDocumentMode(true);
+  }
+
+  // Generate and download the DOCX locally
+  const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, BorderStyle, ShadingType } = docx;
+  const navy = "17324D", blue = "1E5A83", pale = "EAF1F7";
+  const docTitle = type === "Bill" ? "TAX INVOICE" : type.toUpperCase();
+  const partyTitle = type === "Purchase Order" ? "SUPPLIER DETAILS" : "BILL TO";
+
+  const detailsLeft = [
+    `${type === "Purchase Order" ? "Supplier" : "Customer"}: ${get("partyName")}`,
+    get("contact") ? `Contact: ${get("contact")}` : "",
+    get("address") ? `Address: ${get("address")}` : "",
+    get("email") ? `Email: ${get("email")}` : "",
+    get("phone") ? `Phone: ${get("phone")}` : "",
+    get("gstin") ? `GSTIN: ${get("gstin")}` : ""
+  ].filter(Boolean);
+
+  const detailsRight = [
+    `${type === "Bill" ? "Invoice" : "Document"} No.: ${get("docNo") || "—"}`,
+    `Date: ${fmtDate(get("docDate"))}`,
+    `${type === "Bill" ? "Due Date" : "Valid Until"}: ${fmtDate(get("dueDate"))}`,
+    get("reference") ? `Reference: ${get("reference")}` : "",
+    get("state") ? `Place of Supply: ${get("state")}` : ""
+  ].filter(Boolean);
+
+  const logoCell = new TableCell({
+    children: [
+      new Paragraph({ children: [new TextRun({ text: "BSE", bold: true, font: "Arial", size: 34, color: navy })], alignment: AlignmentType.CENTER, spacing: { before: 150, after: 80 } }),
+      new Paragraph({ children: [new TextRun({ text: "LOGO", font: "Arial", size: 15, bold: true, color: "64748B" })], alignment: AlignmentType.CENTER, spacing: { after: 150 } })
+    ],
+    width: { size: 20, type: WidthType.PERCENTAGE },
+    verticalAlign: docx.VerticalAlign.CENTER,
+    shading: { fill: pale, type: ShadingType.CLEAR },
+    margins: { top: 100, bottom: 100, left: 100, right: 100 }
+  });
+
+  const companyCell = new TableCell({
+    children: [
+      new Paragraph({ children: [new TextRun({ text: get("business") || "B.S Engineering Works", font: "Arial", bold: true, size: 30, color: navy })], spacing: { after: 70 } }),
+      p(get("businessAddress"), { size: 18, after: 55 }),
+      p([get("businessEmail"), get("businessPhone") ? `Phone: ${get("businessPhone")}` : ""].filter(Boolean).join("  |  "), { size: 17, after: 55 }),
+      p(get("website"), { size: 17, after: 55 }),
+      ...(get("businessGST") ? [p(`GSTIN: ${get("businessGST")}`, { size: 17 })] : [])
+    ],
+    width: { size: 80, type: WidthType.PERCENTAGE },
+    verticalAlign: docx.VerticalAlign.CENTER,
+    margins: { top: 130, bottom: 130, left: 180, right: 150 }
+  });
+
+  const headerTable = new Table({ rows: [new TableRow({ children: [logoCell, companyCell] })], width: { size: 100, type: WidthType.PERCENTAGE }, borders: borderSet(navy, 10) });
+  const itemHead = ["SL. NO.", "DESCRIPTION / SPECIFICATION", "HSN/SAC", "QTY", "UNIT", "RATE (₹)", "AMOUNT (₹)"];
+  const itemRows = [new TableRow({ tableHeader: true, children: itemHead.map((x, i) => tc(x, { bold: true, color: "FFFFFF", fill: navy, size: 15, align: i === 1 ? AlignmentType.LEFT : AlignmentType.CENTER })) })];
+
+  v.rows.filter(x => x.desc && x.qty > 0).forEach((x, i) => {
+    itemRows.push(new TableRow({
+      cantSplit: true,
+      children: [
+        tc(i + 1, { align: AlignmentType.CENTER }),
+        tc(x.desc, { size: 17 }),
+        tc(x.hsn, { align: AlignmentType.CENTER }),
+        tc(x.qty, { align: AlignmentType.CENTER }),
+        tc(x.unit, { align: AlignmentType.CENTER }),
+        tc(money(x.rate), { align: AlignmentType.RIGHT }),
+        tc(money(x.amount), { align: AlignmentType.RIGHT })
+      ]
+    }));
+  });
+
+  const itemTable = new Table({ rows: itemRows, width: { size: 100, type: WidthType.PERCENTAGE }, borders: borderSet("B8C6D4", 5) });
+  const taxRows = [];
+  taxRows.push(new TableRow({ children: [tc("Subtotal"), tc(money(v.subtotal), { align: AlignmentType.RIGHT })] }));
+  if (v.discount > 0) taxRows.push(new TableRow({ children: [tc("Discount"), tc("- " + money(v.discount), { align: AlignmentType.RIGHT })] }));
+  taxRows.push(new TableRow({ children: [tc("Taxable Value"), tc(money(v.taxable), { align: AlignmentType.RIGHT })] }));
+  if (v.mode === "intra") {
+    taxRows.push(new TableRow({ children: [tc(`CGST (${v.rate / 2}%)`), tc(money(v.tax / 2), { align: AlignmentType.RIGHT })] }));
+    taxRows.push(new TableRow({ children: [tc(`SGST (${v.rate / 2}%)`), tc(money(v.tax / 2), { align: AlignmentType.RIGHT })] }));
+  } else if (v.mode === "inter") {
+    taxRows.push(new TableRow({ children: [tc(`IGST (${v.rate}%)`), tc(money(v.tax), { align: AlignmentType.RIGHT })] }));
+  }
+  taxRows.push(new TableRow({ children: [tc("GRAND TOTAL", { bold: true, color: "FFFFFF", fill: navy, size: 20 }), tc(money(v.grand), { bold: true, color: "FFFFFF", fill: navy, size: 20, align: AlignmentType.RIGHT })] }));
+
+  const totalsTable = new Table({ rows: taxRows, width: { size: 48, type: WidthType.PERCENTAGE }, alignment: AlignmentType.RIGHT, borders: borderSet("CBD5E1", 5) });
+  const bankLines = [get("bankName") ? `Bank: ${get("bankName")}` : "", get("accountName") ? `Account Name: ${get("accountName")}` : "", get("accountNumber") ? `Account No.: ${get("accountNumber")}` : "", get("ifsc") ? `IFSC: ${get("ifsc")}` : ""].filter(Boolean);
+  const terms = get("terms").split("\n").map(x => x.trim()).filter(Boolean);
+
+  const children = [
+    headerTable,
+    new Paragraph({ children: [new TextRun({ text: docTitle, font: "Arial", bold: true, size: 25, color: "FFFFFF" })], alignment: AlignmentType.CENTER, shading: { fill: blue, type: ShadingType.CLEAR }, spacing: { before: 220, after: 220 }, border: { bottom: { style: BorderStyle.SINGLE, color: blue, size: 8 } } }),
+    infoTable(partyTitle, detailsLeft, "DOCUMENT DETAILS", detailsRight),
+    p("ITEMS / SERVICES", { bold: true, color: blue, size: 19, before: 240, after: 90, keepNext: true }),
+    itemTable,
+    new Paragraph({ text: "AMOUNT IN WORDS", bold: true, spacing: { before: 180, after: 60 }, run: { font: "Arial", size: 17, color: blue } }),
+    p(amountWords(v.grand), { bold: true, size: 19, after: 130 }),
+    totalsTable,
+    ...(get("payment") || get("delivery") ? [p("COMMERCIAL TERMS", { bold: true, color: blue, size: 19, before: 220, after: 80 }), p(`Payment Terms: ${get("payment") || "—"}`, { size: 18 }), p(`Delivery / Dispatch: ${get("delivery") || "—"}`, { size: 18 })] : []),
+    ...(bankLines.length ? [p("BANK DETAILS", { bold: true, color: blue, size: 19, before: 180, after: 70 }), ...bankLines.map(x => p(x, { size: 17, after: 50 }))] : []),
+    ...(terms.length ? [p("TERMS & CONDITIONS", { bold: true, color: blue, size: 19, before: 180, after: 70 }), ...terms.map((x, i) => p(`${i + 1}. ${x}`, { size: 16, after: 45 }))] : []),
+    ...(get("notes") ? [p("REMARKS", { bold: true, color: blue, size: 18, before: 150, after: 60 }), p(get("notes"), { size: 17 })] : []),
+    new Table({
+      rows: [new TableRow({
+        children: [
+          new TableCell({ children: [p("Customer Acknowledgement", { bold: true, size: 16, color: "64748B" }), p("Name: __________________________", { size: 16 }), p("Date: ___________________________", { size: 16 })], width: { size: 50, type: WidthType.PERCENTAGE }, margins: { top: 180, bottom: 180, left: 150, right: 150 } }),
+          new TableCell({ children: [p(`For ${get("business") || "B.S Engineering Works"}`, { bold: true, size: 17, align: AlignmentType.RIGHT }), new Paragraph({ text: "", spacing: { before: 500, after: 100 } }), p("Authorized Signatory", { bold: true, size: 16, align: AlignmentType.RIGHT })], width: { size: 50, type: WidthType.PERCENTAGE }, margins: { top: 180, bottom: 180, left: 150, right: 150 } })
+        ]
+      })],
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      borders: { top: { style: BorderStyle.SINGLE, size: 5, color: "CBD5E1" }, bottom: { style: BorderStyle.SINGLE, size: 5, color: "CBD5E1" }, left: { style: BorderStyle.NONE, color: "FFFFFF", size: 0 }, right: { style: BorderStyle.NONE, color: "FFFFFF", size: 0 }, insideHorizontal: { style: BorderStyle.NONE, color: "FFFFFF", size: 0 }, insideVertical: { style: BorderStyle.NONE, color: "FFFFFF", size: 0 } }
+    }),
+    new Paragraph({ children: [new TextRun({ text: "Thank you for your business.", font: "Arial", italic: true, size: 16, color: "64748B" })], alignment: AlignmentType.CENTER, spacing: { before: 150, after: 0 } })
+  ];
+
+  const documentFile = new Document({
+    styles: { default: { document: { run: { font: "Arial", size: 18, color: "243447" }, paragraph: { spacing: { after: 80 } } } } },
+    sections: [{ properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 850, right: 850, bottom: 850, left: 850 } } }, children }]
+  });
+
+  try {
+    const blob = await Packer.toBlob(documentFile);
+    const a = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    a.href = url;
+    a.download = (get("docNo") || type.replaceAll(" ", "_")).replaceAll("/", "-") + ".docx";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    statusEl.textContent = "DOCX downloaded successfully.";
+  } catch (e) {
+    statusEl.classList.add("error");
+    statusEl.textContent = "Could not generate DOCX: " + e.message;
+  }
+};
+
+$("reset").onclick = () => resetFormToNew(false);
+</script>
+</body>
+</html>
