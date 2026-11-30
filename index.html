@@ -175,7 +175,7 @@ table{width:100%;border-collapse:collapse;margin-top:10px}th,td{border:1px solid
 
 <script>
 // ==========================================
-// 1. SUPABASE CONFIGURATION (REPLACE THESE)
+// 1. SUPABASE CONFIGURATION
 // ==========================================
 const SUPABASE_URL = "https://gbvyqcpbeomlpralepik.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_-MEsfKp30DOgXMXkAsp5Hw_lFkGUXvt";
@@ -472,47 +472,77 @@ function amountWords(num) {
 }
 
 // ==========================================
-// 6. DOCX GENERATION & CONDITIONAL DB SAVE
+// 6. FORMAL STRUCTURED DOCX GENERATION & DB SAVE
 // ==========================================
 function textRun(text, opts = {}) {
-  return new docx.TextRun({ text: String(text ?? ""), font: "Arial", size: opts.size || 19, bold: !!opts.bold, color: opts.color || "243447" });
-}
-function p(text = "", opts = {}) {
-  return new docx.Paragraph({ children: [textRun(text, opts)], alignment: opts.align, spacing: { before: opts.before || 0, after: opts.after ?? 90 }, keepNext: !!opts.keepNext });
-}
-function tc(text, opts = {}) {
-  const para = new docx.Paragraph({ children: [textRun(text, { size: opts.size || 17, bold: opts.bold, color: opts.color || "243447" })], alignment: opts.align, spacing: { before: 50, after: 50 } });
-  return new docx.TableCell({
-    children: [para],
-    verticalAlign: docx.VerticalAlign.CENTER,
-    ...(opts.fill ? { shading: { fill: opts.fill, type: docx.ShadingType.CLEAR } } : {}),
-    margins: { top: 90, bottom: 90, left: 100, right: 100 },
-    ...(opts.span ? { columnSpan: opts.span } : {})
+  return new docx.TextRun({
+    text: String(text ?? ""),
+    font: "Calibri",
+    size: opts.size || 20,
+    bold: !!opts.bold,
+    italic: !!opts.italic,
+    color: opts.color || "1E293B"
   });
 }
-function borderSet(color = "CBD5E1", size = 5) {
+
+function p(text = "", opts = {}) {
+  return new docx.Paragraph({
+    children: [textRun(text, opts)],
+    alignment: opts.align,
+    spacing: { before: opts.before || 0, after: opts.after ?? 60, line: opts.line || 260 },
+    keepNext: !!opts.keepNext
+  });
+}
+
+function kvParagraph(label, value, opts = {}) {
+  return new docx.Paragraph({
+    children: [
+      textRun(label + ": ", { bold: true, size: opts.size || 19, color: "334155" }),
+      textRun(value || "—", { bold: !!opts.boldValue, size: opts.size || 19, color: "0F172A" })
+    ],
+    alignment: opts.align,
+    spacing: { before: 20, after: 45, line: 250 }
+  });
+}
+
+function cell(children, opts = {}) {
+  const content = Array.isArray(children)
+    ? children
+    : [new docx.Paragraph({
+        children: [textRun(children, { size: opts.size || 19, bold: !!opts.bold, color: opts.color || "1E293B" })],
+        alignment: opts.align,
+        spacing: { before: 30, after: 30, line: 240 }
+      })];
+
+  return new docx.TableCell({
+    children: content,
+    verticalAlign: opts.vAlign || docx.VerticalAlign.CENTER,
+    ...(opts.width ? { width: { size: opts.width, type: docx.WidthType.PERCENTAGE } } : {}),
+    ...(opts.fill ? { shading: { fill: opts.fill, type: docx.ShadingType.CLEAR } } : {}),
+    margins: {
+      top: opts.padY ?? 85,
+      bottom: opts.padY ?? 85,
+      left: opts.padX ?? 110,
+      right: opts.padX ?? 110
+    },
+    ...(opts.span ? { columnSpan: opts.span } : {}),
+    ...(opts.borders ? { borders: opts.borders } : {})
+  });
+}
+
+function gridBorders(color = "94A3B8", outerSize = 8, innerSize = 4) {
   return {
-    top: { style: docx.BorderStyle.SINGLE, size, color },
-    bottom: { style: docx.BorderStyle.SINGLE, size, color },
-    left: { style: docx.BorderStyle.SINGLE, size, color },
-    right: { style: docx.BorderStyle.SINGLE, size, color },
-    insideHorizontal: { style: docx.BorderStyle.SINGLE, size, color },
-    insideVertical: { style: docx.BorderStyle.SINGLE, size, color }
+    top: { style: docx.BorderStyle.SINGLE, size: outerSize, color },
+    bottom: { style: docx.BorderStyle.SINGLE, size: outerSize, color },
+    left: { style: docx.BorderStyle.SINGLE, size: outerSize, color },
+    right: { style: docx.BorderStyle.SINGLE, size: outerSize, color },
+    insideHorizontal: { style: docx.BorderStyle.SINGLE, size: innerSize, color: "CBD5E1" },
+    insideVertical: { style: docx.BorderStyle.SINGLE, size: innerSize, color: "CBD5E1" }
   };
 }
-function infoTable(leftTitle, leftLines, rightTitle, rightLines) {
-  const left = [p(leftTitle, { bold: true, color: "1E5A83", size: 18, after: 80 }), ...leftLines.map(x => p(x, { size: 18, after: 55 }))];
-  const right = [p(rightTitle, { bold: true, color: "1E5A83", size: 18, after: 80 }), ...rightLines.map(x => p(x, { size: 18, after: 55 }))];
-  return new docx.Table({
-    rows: [new docx.TableRow({
-      children: [
-        new docx.TableCell({ children: left, margins: { top: 130, bottom: 130, left: 150, right: 150 }, width: { size: 50, type: docx.WidthType.PERCENTAGE } }),
-        new docx.TableCell({ children: right, margins: { top: 130, bottom: 130, left: 150, right: 150 }, width: { size: 50, type: docx.WidthType.PERCENTAGE } })
-      ]
-    })],
-    width: { size: 100, type: docx.WidthType.PERCENTAGE },
-    borders: borderSet("CBD5E1", 5)
-  });
+
+function spacer(pts = 100) {
+  return new docx.Paragraph({ children: [], spacing: { before: pts, after: 0 } });
 }
 
 $("download").onclick = async () => {
@@ -563,122 +593,340 @@ $("download").onclick = async () => {
       }
       return;
     }
-    // Lock into loaded mode so repeated clicks on Download don't attempt duplicate inserts
     setDocumentMode(true);
   }
 
-  // Generate and download the DOCX locally
-  const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, BorderStyle, ShadingType } = docx;
-  const navy = "17324D", blue = "1E5A83", pale = "EAF1F7";
+  const { Document, Packer, Paragraph, Table, TableRow, WidthType, AlignmentType } = docx;
+  const navy = "0F2942";
+  const slateHeader = "1E3A5F";
+  const softFill = "F1F5F9";
+  const zebraFill = "F8FAFC";
+  const borderCol = "64748B";
+
   const docTitle = type === "Bill" ? "TAX INVOICE" : type.toUpperCase();
-  const partyTitle = type === "Purchase Order" ? "SUPPLIER DETAILS" : "BILL TO";
+  const partyTitle = type === "Purchase Order" ? "VENDOR / SUPPLIER DETAILS" : "BILLED TO (CUSTOMER DETAILS)";
 
-  const detailsLeft = [
-    `${type === "Purchase Order" ? "Supplier" : "Customer"}: ${get("partyName")}`,
-    get("contact") ? `Contact: ${get("contact")}` : "",
-    get("address") ? `Address: ${get("address")}` : "",
-    get("email") ? `Email: ${get("email")}` : "",
-    get("phone") ? `Phone: ${get("phone")}` : "",
-    get("gstin") ? `GSTIN: ${get("gstin")}` : ""
-  ].filter(Boolean);
+  // 1. TOP COMPANY MASTHEAD + DOCUMENT BANNER TABLE
+  const companyInfoLines = [
+    new Paragraph({
+      children: [textRun((get("business") || "B.S ENGINEERING WORKS").toUpperCase(), { bold: true, size: 32, color: navy })],
+      spacing: { before: 20, after: 50 }
+    }),
+    p(get("businessAddress") || "Harihar, Karnataka 577601, India", { size: 19, after: 35, color: "334155" }),
+    p([
+      get("businessPhone") ? `Tel: ${get("businessPhone")}` : "",
+      get("businessEmail") ? `Email: ${get("businessEmail")}` : ""
+    ].filter(Boolean).join("   |   "), { size: 18, after: 35, color: "334155" }),
+    p([
+      get("website") ? `Web: ${get("website")}` : "",
+      get("businessGST") ? `GSTIN: ${get("businessGST")}` : ""
+    ].filter(Boolean).join("   |   "), { bold: !!get("businessGST"), size: 18, after: 20, color: navy })
+  ];
 
-  const detailsRight = [
-    `${type === "Bill" ? "Invoice" : "Document"} No.: ${get("docNo") || "—"}`,
-    `Date: ${fmtDate(get("docDate"))}`,
-    `${type === "Bill" ? "Due Date" : "Valid Until"}: ${fmtDate(get("dueDate"))}`,
-    get("reference") ? `Reference: ${get("reference")}` : "",
-    get("state") ? `Place of Supply: ${get("state")}` : ""
-  ].filter(Boolean);
+  const docBadgeBox = [
+    new Paragraph({
+      children: [textRun(docTitle, { bold: true, size: 28, color: "FFFFFF" })],
+      alignment: AlignmentType.CENTER,
+      spacing: { before: 40, after: 40 }
+    })
+  ];
 
-  const logoCell = new TableCell({
-    children: [
-      new Paragraph({ children: [new TextRun({ text: "BSE", bold: true, font: "Arial", size: 34, color: navy })], alignment: AlignmentType.CENTER, spacing: { before: 150, after: 80 } }),
-      new Paragraph({ children: [new TextRun({ text: "LOGO", font: "Arial", size: 15, bold: true, color: "64748B" })], alignment: AlignmentType.CENTER, spacing: { after: 150 } })
+  const mastheadTable = new Table({
+    rows: [
+      new TableRow({
+        children: [
+          cell(companyInfoLines, { width: 68, padX: 140, padY: 120 }),
+          cell(docBadgeBox, { width: 32, fill: navy, padX: 100, padY: 120 })
+        ]
+      })
     ],
-    width: { size: 20, type: WidthType.PERCENTAGE },
-    verticalAlign: docx.VerticalAlign.CENTER,
-    shading: { fill: pale, type: ShadingType.CLEAR },
-    margins: { top: 100, bottom: 100, left: 100, right: 100 }
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: gridBorders(borderCol, 10, 6)
   });
 
-  const companyCell = new TableCell({
-    children: [
-      new Paragraph({ children: [new TextRun({ text: get("business") || "B.S Engineering Works", font: "Arial", bold: true, size: 30, color: navy })], spacing: { after: 70 } }),
-      p(get("businessAddress"), { size: 18, after: 55 }),
-      p([get("businessEmail"), get("businessPhone") ? `Phone: ${get("businessPhone")}` : ""].filter(Boolean).join("  |  "), { size: 17, after: 55 }),
-      p(get("website"), { size: 17, after: 55 }),
-      ...(get("businessGST") ? [p(`GSTIN: ${get("businessGST")}`, { size: 17 })] : [])
+  // 2. PARTY DETAILS & DOCUMENT METADATA GRID
+  const partyBlock = [
+    new Paragraph({
+      children: [textRun(partyTitle, { bold: true, size: 18, color: slateHeader })],
+      spacing: { before: 0, after: 60 }
+    }),
+    new Paragraph({
+      children: [textRun(get("partyName"), { bold: true, size: 22, color: "0F172A" })],
+      spacing: { before: 0, after: 45 }
+    }),
+    ...(get("address") ? [p(get("address"), { size: 19, after: 45, color: "334155" })] : []),
+    ...(get("contact") ? [kvParagraph("Kind Attn", get("contact"))] : []),
+    ...(get("phone") ? [kvParagraph("Phone", get("phone"))] : []),
+    ...(get("email") ? [kvParagraph("Email", get("email"))] : []),
+    ...(get("gstin") ? [kvParagraph("GSTIN / UIN", get("gstin"), { boldValue: true })] : [])
+  ];
+
+  const metaBlock = [
+    new Paragraph({
+      children: [textRun("DOCUMENT METADATA", { bold: true, size: 18, color: slateHeader })],
+      spacing: { before: 0, after: 60 }
+    }),
+    kvParagraph(type === "Bill" ? "Invoice No." : `${type} No.`, get("docNo") || "—", { boldValue: true }),
+    kvParagraph("Dated", fmtDate(get("docDate"))),
+    kvParagraph(type === "Bill" ? "Due Date" : "Valid Until", fmtDate(get("dueDate"))),
+    kvParagraph("Place of Supply", get("state") || "Karnataka"),
+    ...(get("reference") ? [kvParagraph("Ref / Enquiry No.", get("reference"))] : []),
+    ...(get("payment") ? [kvParagraph("Payment Terms", get("payment"))] : []),
+    ...(get("delivery") ? [kvParagraph("Dispatch / Delivery", get("delivery"))] : [])
+  ];
+
+  const detailsGrid = new Table({
+    rows: [
+      new TableRow({
+        children: [
+          cell(partyBlock, { width: 54, padX: 130, padY: 110, vAlign: docx.VerticalAlign.TOP }),
+          cell(metaBlock, { width: 46, padX: 130, padY: 110, vAlign: docx.VerticalAlign.TOP, fill: zebraFill })
+        ]
+      })
     ],
-    width: { size: 80, type: WidthType.PERCENTAGE },
-    verticalAlign: docx.VerticalAlign.CENTER,
-    margins: { top: 130, bottom: 130, left: 180, right: 150 }
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: gridBorders(borderCol, 8, 6)
   });
 
-  const headerTable = new Table({ rows: [new TableRow({ children: [logoCell, companyCell] })], width: { size: 100, type: WidthType.PERCENTAGE }, borders: borderSet(navy, 10) });
-  const itemHead = ["SL. NO.", "DESCRIPTION / SPECIFICATION", "HSN/SAC", "QTY", "UNIT", "RATE (₹)", "AMOUNT (₹)"];
-  const itemRows = [new TableRow({ tableHeader: true, children: itemHead.map((x, i) => tc(x, { bold: true, color: "FFFFFF", fill: navy, size: 15, align: i === 1 ? AlignmentType.LEFT : AlignmentType.CENTER })) })];
+  // 3. LINE ITEMS TABLE WITH EXPLICIT COLUMN WIDTHS
+  const colWidths = [7, 37, 11, 8, 8, 14, 15]; // Sums to 100%
+  const headers = ["SL.", "DESCRIPTION OF GOODS / SERVICES", "HSN/SAC", "QTY", "UNIT", "RATE (₹)", "AMOUNT (₹)"];
+  const headerAligns = [
+    AlignmentType.CENTER, AlignmentType.LEFT, AlignmentType.CENTER,
+    AlignmentType.CENTER, AlignmentType.CENTER, AlignmentType.RIGHT, AlignmentType.RIGHT
+  ];
 
-  v.rows.filter(x => x.desc && x.qty > 0).forEach((x, i) => {
-    itemRows.push(new TableRow({
-      cantSplit: true,
+  const itemRows = [
+    new TableRow({
+      tableHeader: true,
+      children: headers.map((h, idx) =>
+        cell(h, {
+          width: colWidths[idx],
+          bold: true,
+          size: 17,
+          color: "FFFFFF",
+          fill: slateHeader,
+          align: headerAligns[idx],
+          padX: 80,
+          padY: 95
+        })
+      )
+    })
+  ];
+
+  const validItems = v.rows.filter(x => x.desc && x.qty > 0);
+  validItems.forEach((x, idx) => {
+    const rowFill = idx % 2 === 1 ? zebraFill : undefined;
+    itemRows.push(
+      new TableRow({
+        cantSplit: true,
+        children: [
+          cell(String(idx + 1), { width: colWidths[0], align: AlignmentType.CENTER, fill: rowFill, padX: 70 }),
+          cell(x.desc, { width: colWidths[1], align: AlignmentType.LEFT, fill: rowFill, padX: 90 }),
+          cell(x.hsn || "—", { width: colWidths[2], align: AlignmentType.CENTER, fill: rowFill, padX: 70 }),
+          cell(String(x.qty), { width: colWidths[3], align: AlignmentType.CENTER, fill: rowFill, padX: 70 }),
+          cell(x.unit || "Nos", { width: colWidths[4], align: AlignmentType.CENTER, fill: rowFill, padX: 70 }),
+          cell(money(x.rate), { width: colWidths[5], align: AlignmentType.RIGHT, fill: rowFill, padX: 85 }),
+          cell(money(x.amount), { width: colWidths[6], align: AlignmentType.RIGHT, bold: true, fill: rowFill, padX: 85 })
+        ]
+      })
+    );
+  });
+
+  const itemsTable = new Table({
+    rows: itemRows,
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: gridBorders(borderCol, 8, 4)
+  });
+
+  // 4. SIDE-BY-SIDE SUMMARY BLOCK (WORDS + BANK ON LEFT | TOTALS ON RIGHT)
+  const bankLines = [
+    get("bankName") ? `Bank Name: ${get("bankName")}` : "",
+    get("accountName") ? `A/c Holder: ${get("accountName")}` : "",
+    get("accountNumber") ? `A/c Number: ${get("accountNumber")}` : "",
+    get("ifsc") ? `IFSC Code: ${get("ifsc")}` : ""
+  ].filter(Boolean);
+
+  const leftSummaryContent = [
+    p("TOTAL AMOUNT IN WORDS", { bold: true, size: 17, color: slateHeader, after: 35 }),
+    p(amountWords(v.grand), { bold: true, size: 19, color: "0F172A", after: 110 }),
+    ...(bankLines.length ? [
+      p("COMPANY BANK DETAILS", { bold: true, size: 17, color: slateHeader, after: 40 }),
+      ...bankLines.map(line => p(line, { size: 18, after: 30, color: "334155" }))
+    ] : [])
+  ];
+
+  const taxSummaryRows = [
+    new TableRow({
       children: [
-        tc(i + 1, { align: AlignmentType.CENTER }),
-        tc(x.desc, { size: 17 }),
-        tc(x.hsn, { align: AlignmentType.CENTER }),
-        tc(x.qty, { align: AlignmentType.CENTER }),
-        tc(x.unit, { align: AlignmentType.CENTER }),
-        tc(money(x.rate), { align: AlignmentType.RIGHT }),
-        tc(money(x.amount), { align: AlignmentType.RIGHT })
+        cell("Subtotal", { width: 58, padX: 90, padY: 65, color: "334155" }),
+        cell(money(v.subtotal), { width: 42, align: AlignmentType.RIGHT, padX: 90, padY: 65 })
       ]
-    }));
+    })
+  ];
+
+  if (v.discount > 0) {
+    taxSummaryRows.push(
+      new TableRow({
+        children: [
+          cell("Discount", { width: 58, padX: 90, padY: 65, color: "334155" }),
+          cell("- " + money(v.discount), { width: 42, align: AlignmentType.RIGHT, padX: 90, padY: 65 })
+        ]
+      })
+    );
+  }
+
+  taxSummaryRows.push(
+    new TableRow({
+      children: [
+        cell("Taxable Value", { width: 58, padX: 90, padY: 65, bold: true, fill: softFill }),
+        cell(money(v.taxable), { width: 42, align: AlignmentType.RIGHT, padX: 90, padY: 65, bold: true, fill: softFill })
+      ]
+    })
+  );
+
+  if (v.mode === "intra") {
+    taxSummaryRows.push(
+      new TableRow({
+        children: [
+          cell(`CGST @ ${v.rate / 2}%`, { width: 58, padX: 90, padY: 65, color: "334155" }),
+          cell(money(v.tax / 2), { width: 42, align: AlignmentType.RIGHT, padX: 90, padY: 65 })
+        ]
+      }),
+      new TableRow({
+        children: [
+          cell(`SGST @ ${v.rate / 2}%`, { width: 58, padX: 90, padY: 65, color: "334155" }),
+          cell(money(v.tax / 2), { width: 42, align: AlignmentType.RIGHT, padX: 90, padY: 65 })
+        ]
+      })
+    );
+  } else if (v.mode === "inter") {
+    taxSummaryRows.push(
+      new TableRow({
+        children: [
+          cell(`IGST @ ${v.rate}%`, { width: 58, padX: 90, padY: 65, color: "334155" }),
+          cell(money(v.tax), { width: 42, align: AlignmentType.RIGHT, padX: 90, padY: 65 })
+        ]
+      })
+    );
+  }
+
+  taxSummaryRows.push(
+    new TableRow({
+      children: [
+        cell("GRAND TOTAL", { width: 58, padX: 90, padY: 95, bold: true, size: 21, color: "FFFFFF", fill: navy }),
+        cell(money(v.grand), { width: 42, padX: 90, padY: 95, bold: true, size: 21, color: "FFFFFF", fill: navy, align: AlignmentType.RIGHT })
+      ]
+    })
+  );
+
+  const nestedTaxTable = new Table({
+    rows: taxSummaryRows,
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: gridBorders(borderCol, 4, 4)
   });
 
-  const itemTable = new Table({ rows: itemRows, width: { size: 100, type: WidthType.PERCENTAGE }, borders: borderSet("B8C6D4", 5) });
-  const taxRows = [];
-  taxRows.push(new TableRow({ children: [tc("Subtotal"), tc(money(v.subtotal), { align: AlignmentType.RIGHT })] }));
-  if (v.discount > 0) taxRows.push(new TableRow({ children: [tc("Discount"), tc("- " + money(v.discount), { align: AlignmentType.RIGHT })] }));
-  taxRows.push(new TableRow({ children: [tc("Taxable Value"), tc(money(v.taxable), { align: AlignmentType.RIGHT })] }));
-  if (v.mode === "intra") {
-    taxRows.push(new TableRow({ children: [tc(`CGST (${v.rate / 2}%)`), tc(money(v.tax / 2), { align: AlignmentType.RIGHT })] }));
-    taxRows.push(new TableRow({ children: [tc(`SGST (${v.rate / 2}%)`), tc(money(v.tax / 2), { align: AlignmentType.RIGHT })] }));
-  } else if (v.mode === "inter") {
-    taxRows.push(new TableRow({ children: [tc(`IGST (${v.rate}%)`), tc(money(v.tax), { align: AlignmentType.RIGHT })] }));
-  }
-  taxRows.push(new TableRow({ children: [tc("GRAND TOTAL", { bold: true, color: "FFFFFF", fill: navy, size: 20 }), tc(money(v.grand), { bold: true, color: "FFFFFF", fill: navy, size: 20, align: AlignmentType.RIGHT })] }));
+  const summaryWrapperTable = new Table({
+    rows: [
+      new TableRow({
+        children: [
+          cell(leftSummaryContent, { width: 56, padX: 120, padY: 100, vAlign: docx.VerticalAlign.TOP }),
+          new docx.TableCell({
+            children: [nestedTaxTable],
+            width: { size: 44, type: WidthType.PERCENTAGE },
+            verticalAlign: docx.VerticalAlign.TOP,
+            margins: { top: 0, bottom: 0, left: 0, right: 0 }
+          })
+        ]
+      })
+    ],
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: gridBorders(borderCol, 8, 6)
+  });
 
-  const totalsTable = new Table({ rows: taxRows, width: { size: 48, type: WidthType.PERCENTAGE }, alignment: AlignmentType.RIGHT, borders: borderSet("CBD5E1", 5) });
-  const bankLines = [get("bankName") ? `Bank: ${get("bankName")}` : "", get("accountName") ? `Account Name: ${get("accountName")}` : "", get("accountNumber") ? `Account No.: ${get("accountNumber")}` : "", get("ifsc") ? `IFSC: ${get("ifsc")}` : ""].filter(Boolean);
-  const terms = get("terms").split("\n").map(x => x.trim()).filter(Boolean);
+  // 5. FORMAL TERMS & DUAL SIGNATORY FOOTER BOX
+  const termsList = get("terms").split("\n").map(x => x.trim()).filter(Boolean);
+  const termsContent = [
+    p("TERMS & CONDITIONS", { bold: true, size: 17, color: slateHeader, after: 45 }),
+    ...(termsList.length
+      ? termsList.map(line => p(line, { size: 17, after: 30, color: "334155" }))
+      : [p("Standard commercial terms apply.", { size: 17, after: 30, color: "334155" })]),
+    ...(get("notes") ? [
+      p("REMARKS / NOTES", { bold: true, size: 17, color: slateHeader, before: 70, after: 30 }),
+      p(get("notes"), { size: 17, after: 20, color: "334155" })
+    ] : [])
+  ];
+
+  const signatoryContent = [
+    p(`For ${(get("business") || "B.S ENGINEERING WORKS").toUpperCase()}`, {
+      bold: true, size: 18, color: navy, align: AlignmentType.RIGHT, after: 450
+    }),
+    p("Authorised Signatory & Stamp", {
+      bold: true, size: 17, color: "475569", align: AlignmentType.RIGHT, after: 20
+    })
+  ];
+
+  const footerGrid = new Table({
+    rows: [
+      new TableRow({
+        cantSplit: true,
+        children: [
+          cell(termsContent, { width: 62, padX: 120, padY: 100, vAlign: docx.VerticalAlign.TOP }),
+          cell(signatoryContent, { width: 38, padX: 120, padY: 100, vAlign: docx.VerticalAlign.BOTTOM })
+        ]
+      }),
+      new TableRow({
+        children: [
+          cell("Receiver's Signature & Seal: ___________________________     Date: _______________", {
+            span: 2,
+            size: 17,
+            color: "475569",
+            fill: softFill,
+            padX: 120,
+            padY: 80
+          })
+        ]
+      })
+    ],
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: gridBorders(borderCol, 8, 6)
+  });
 
   const children = [
-    headerTable,
-    new Paragraph({ children: [new TextRun({ text: docTitle, font: "Arial", bold: true, size: 25, color: "FFFFFF" })], alignment: AlignmentType.CENTER, shading: { fill: blue, type: ShadingType.CLEAR }, spacing: { before: 220, after: 220 }, border: { bottom: { style: BorderStyle.SINGLE, color: blue, size: 8 } } }),
-    infoTable(partyTitle, detailsLeft, "DOCUMENT DETAILS", detailsRight),
-    p("ITEMS / SERVICES", { bold: true, color: blue, size: 19, before: 240, after: 90, keepNext: true }),
-    itemTable,
-    new Paragraph({ text: "AMOUNT IN WORDS", bold: true, spacing: { before: 180, after: 60 }, run: { font: "Arial", size: 17, color: blue } }),
-    p(amountWords(v.grand), { bold: true, size: 19, after: 130 }),
-    totalsTable,
-    ...(get("payment") || get("delivery") ? [p("COMMERCIAL TERMS", { bold: true, color: blue, size: 19, before: 220, after: 80 }), p(`Payment Terms: ${get("payment") || "—"}`, { size: 18 }), p(`Delivery / Dispatch: ${get("delivery") || "—"}`, { size: 18 })] : []),
-    ...(bankLines.length ? [p("BANK DETAILS", { bold: true, color: blue, size: 19, before: 180, after: 70 }), ...bankLines.map(x => p(x, { size: 17, after: 50 }))] : []),
-    ...(terms.length ? [p("TERMS & CONDITIONS", { bold: true, color: blue, size: 19, before: 180, after: 70 }), ...terms.map((x, i) => p(`${i + 1}. ${x}`, { size: 16, after: 45 }))] : []),
-    ...(get("notes") ? [p("REMARKS", { bold: true, color: blue, size: 18, before: 150, after: 60 }), p(get("notes"), { size: 17 })] : []),
-    new Table({
-      rows: [new TableRow({
-        children: [
-          new TableCell({ children: [p("Customer Acknowledgement", { bold: true, size: 16, color: "64748B" }), p("Name: __________________________", { size: 16 }), p("Date: ___________________________", { size: 16 })], width: { size: 50, type: WidthType.PERCENTAGE }, margins: { top: 180, bottom: 180, left: 150, right: 150 } }),
-          new TableCell({ children: [p(`For ${get("business") || "B.S Engineering Works"}`, { bold: true, size: 17, align: AlignmentType.RIGHT }), new Paragraph({ text: "", spacing: { before: 500, after: 100 } }), p("Authorized Signatory", { bold: true, size: 16, align: AlignmentType.RIGHT })], width: { size: 50, type: WidthType.PERCENTAGE }, margins: { top: 180, bottom: 180, left: 150, right: 150 } })
-        ]
-      })],
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      borders: { top: { style: BorderStyle.SINGLE, size: 5, color: "CBD5E1" }, bottom: { style: BorderStyle.SINGLE, size: 5, color: "CBD5E1" }, left: { style: BorderStyle.NONE, color: "FFFFFF", size: 0 }, right: { style: BorderStyle.NONE, color: "FFFFFF", size: 0 }, insideHorizontal: { style: BorderStyle.NONE, color: "FFFFFF", size: 0 }, insideVertical: { style: BorderStyle.NONE, color: "FFFFFF", size: 0 } }
-    }),
-    new Paragraph({ children: [new TextRun({ text: "Thank you for your business.", font: "Arial", italic: true, size: 16, color: "64748B" })], alignment: AlignmentType.CENTER, spacing: { before: 150, after: 0 } })
+    mastheadTable,
+    spacer(90),
+    detailsGrid,
+    spacer(90),
+    itemsTable,
+    spacer(90),
+    summaryWrapperTable,
+    spacer(90),
+    footerGrid,
+    new Paragraph({
+      children: [textRun("This is a computer-generated document. Subject to Harihar jurisdiction.", { italic: true, size: 16, color: "64748B" })],
+      alignment: AlignmentType.CENTER,
+      spacing: { before: 110, after: 0 }
+    })
   ];
 
   const documentFile = new Document({
-    styles: { default: { document: { run: { font: "Arial", size: 18, color: "243447" }, paragraph: { spacing: { after: 80 } } } } },
-    sections: [{ properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 850, right: 850, bottom: 850, left: 850 } } }, children }]
+    styles: {
+      default: {
+        document: {
+          run: { font: "Calibri", size: 20, color: "1E293B" },
+          paragraph: { spacing: { after: 60 } }
+        }
+      }
+    },
+    sections: [{
+      properties: {
+        page: {
+          size: { width: 11906, height: 16838 }, // A4 Portrait
+          margin: { top: 720, right: 720, bottom: 720, left: 720 } // 0.5-inch margins
+        }
+      },
+      children
+    }]
   });
 
   try {
@@ -689,7 +937,7 @@ $("download").onclick = async () => {
     a.download = (get("docNo") || type.replaceAll(" ", "_")).replaceAll("/", "-") + ".docx";
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1500);
-    statusEl.textContent = "DOCX downloaded successfully.";
+    statusEl.textContent = "Formal structured DOCX downloaded successfully.";
   } catch (e) {
     statusEl.classList.add("error");
     statusEl.textContent = "Could not generate DOCX: " + e.message;
